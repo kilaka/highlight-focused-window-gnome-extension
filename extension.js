@@ -1,5 +1,6 @@
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -78,8 +79,11 @@ export default class HighlightFocusedWindowExtension extends Extension {
     _removeBorder() {
         this._borderBindings.forEach(binding => binding.unbind());
         this._borderBindings = [];
-        this._border?.destroy();
-        this._border = null;
+        if (this._border) {
+            this._border.destroy();
+            this._border = null;
+            Meta.enable_unredirect_for_display(global.display);
+        }
     }
 
     _trackFocusedWindow() {
@@ -125,6 +129,10 @@ export default class HighlightFocusedWindowExtension extends Extension {
         });
         this._applyStyle();
         global.window_group.add_child(this._border);
+        // A window covering a whole monitor (such as a maximised window on a
+        // monitor without the top bar) can be scanned out directly, bypassing
+        // composition and therefore the border. Keep it composited instead.
+        Meta.disable_unredirect_for_display(global.display);
         this._border.set_position(rect.x, rect.y);
         this._border.set_size(rect.width, rect.height);
 
